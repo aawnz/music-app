@@ -1,8 +1,8 @@
 diff --git a/Cargo.toml b/Cargo.toml
-index c7be7df..a62ee77 100644
+index b8f6591..14bfb11 100644
 --- a/Cargo.toml
 +++ b/Cargo.toml
-@@ -142,15 +142,16 @@ librespot-metadata = { version = "0.8", default-features = false }
+@@ -155,15 +155,16 @@ librespot-metadata = { version = "0.8", default-features = false }
  librespot-protocol = { version = "0.8", default-features = false }
  # Parses the rootlist's playlist4 protobuf, the same crate librespot generates with.
  protobuf = "3"
@@ -24,9 +24,9 @@ index c7be7df..a62ee77 100644
  # `socks` is SOCKS5 proxy support for the Web API, artwork, lyrics, and
  # update checks. HTTP proxies work without it. `system-proxy` reads the OS
  # proxy on macOS and Windows when the mode is System; Linux uses environment
-@@ -165,7 +166,9 @@ http = "1"
- # there and nowhere else. `net` is the local HTTP-proxy tests.
- tokio = { version = "1", features = ["rt-multi-thread", "sync", "time", "macros", "fs", "net", "io-util", "process"] }
+@@ -180,7 +181,9 @@ http = "1"
+ # (src/terminate.rs); `process` already builds its signal-hook-registry.
+ tokio = { version = "1", features = ["rt-multi-thread", "sync", "time", "macros", "fs", "net", "io-util", "process", "signal"] }
  # Soloist's loopback control API. Both already arrive through librespot.
 -tokio-tungstenite = "0.28"
 +# TLS is for Spotifast Jam's relay (wss://), as librespot's own connection
@@ -35,20 +35,11 @@ index c7be7df..a62ee77 100644
  futures-util = { version = "0.3", features = ["sink"] }
  # Extract only the executable and notices from Spotify's official Soloist builds.
  tar = { version = "0.4", default-features = false }
-@@ -193,6 +196,8 @@ rand = "0.9"
- open = "5"
- percent-encoding = "2"
- urlencoding = "2"
-+# The Music folder, offered first when adding a Local Files folder.
-+directories = "6"
- jiff = "0.2"
- mdns-sd = "0.21"
- unicode-bidi = "0.3"
 diff --git a/src/app.rs b/src/app.rs
-index 11ebcd5..d90b5f9 100644
+index 5380f45..b8532d3 100644
 --- a/src/app.rs
 +++ b/src/app.rs
-@@ -915,6 +915,10 @@ pub struct App {
+@@ -992,6 +992,10 @@ pub struct App {
      /// The window's pixels per point when it last drew, so artwork chosen
      /// away from the drawing code fits the display it lands on.
      pub pixels_per_point: f32,
@@ -59,7 +50,7 @@ index 11ebcd5..d90b5f9 100644
  }
  
  /// How many plays the Home shelf asks for: it shows sixteen cards.
-@@ -1516,6 +1520,8 @@ impl App {
+@@ -1609,6 +1613,8 @@ impl App {
              winamp: crate::winamp::WinampState::new(session.winamp_pos, tap, eq),
              player_bar_analyser: crate::vis::WideAnalyser::default(),
              pixels_per_point: 1.0,
@@ -68,7 +59,7 @@ index 11ebcd5..d90b5f9 100644
          };
          app.local.volume = app.settings.volume;
          if let Some(folder) = app.settings.local_files_folder() {
-@@ -3106,6 +3112,7 @@ impl App {
+@@ -3259,6 +3265,7 @@ impl App {
                      generation,
                      result,
                  } => self.receive_radio(&seed, generation, result),
@@ -76,7 +67,7 @@ index 11ebcd5..d90b5f9 100644
                  Event::Prerelease {
                      uri,
                      generation,
-@@ -3691,6 +3698,7 @@ impl App {
+@@ -3869,6 +3876,7 @@ impl App {
                  }
              }
              Page::Settings => {}
@@ -84,7 +75,7 @@ index 11ebcd5..d90b5f9 100644
          }
      }
  
-@@ -6488,6 +6496,7 @@ impl App {
+@@ -6761,6 +6769,7 @@ impl App {
                  }
              }
              Page::Settings => self.refresh_autostart(),
@@ -92,7 +83,7 @@ index 11ebcd5..d90b5f9 100644
          }
      }
  
-@@ -12429,6 +12438,11 @@ impl App {
+@@ -12889,6 +12898,11 @@ impl App {
          {
              return;
          }
@@ -104,7 +95,7 @@ index 11ebcd5..d90b5f9 100644
          if matches!(
              &action,
              Action::Open(_)
-@@ -14389,6 +14403,7 @@ impl App {
+@@ -14882,6 +14896,7 @@ impl App {
              self.sync_milkdrop_pane();
          }
          self.apply_actions(ctx);
@@ -112,7 +103,7 @@ index 11ebcd5..d90b5f9 100644
          self.sync_media_controls(ctx);
          self.sync_window_title(ctx);
          self.remember_geometry(ctx);
-@@ -14753,6 +14768,7 @@ impl App {
+@@ -15343,6 +15358,7 @@ impl App {
              crate::ui::show(self, ui);
          }
          self.apply_actions(ctx);
@@ -120,7 +111,7 @@ index 11ebcd5..d90b5f9 100644
          let autoscroll = self.autoscroll.finish(
              ctx,
              crate::autoscroll::enabled(self.settings.middle_click_autoscroll),
-@@ -15463,6 +15479,8 @@ fn cover_error(locale: Locale, error: &crate::api::client::ApiError) -> String {
+@@ -16081,6 +16097,8 @@ fn cover_error(locale: Locale, error: &crate::api::client::ApiError) -> String {
      }
  }
  
@@ -130,10 +121,10 @@ index 11ebcd5..d90b5f9 100644
  
  #[cfg(test)]
 diff --git a/src/backend.rs b/src/backend.rs
-index 7410ac7..bd72c17 100644
+index aff5943..a011323 100644
 --- a/src/backend.rs
 +++ b/src/backend.rs
-@@ -944,6 +944,14 @@ pub enum Command {
+@@ -983,6 +983,14 @@ pub enum Command {
          generation: u64,
          result: Result<Box<crate::prerelease::Prerelease>, String>,
      },
@@ -148,7 +139,7 @@ index 7410ac7..bd72c17 100644
      /// Internal: a radio finished resolving for the session it started in.
      RadioResolved {
          session_generation: u64,
-@@ -1134,6 +1142,8 @@ pub enum Event {
+@@ -1181,6 +1189,8 @@ pub enum Event {
          generation: u64,
          result: Result<(), String>,
      },
@@ -157,7 +148,7 @@ index 7410ac7..bd72c17 100644
      /// Whether Spotify's internal metadata positively identifies an album as an EP.
      AlbumType {
          uri: String,
-@@ -2921,6 +2931,15 @@ impl Worker {
+@@ -2999,6 +3009,15 @@ impl Worker {
                          });
                      }
                  }
@@ -173,7 +164,7 @@ index 7410ac7..bd72c17 100644
                  Command::Radio { seed, generation } => {
                      self.radio_waiting.insert(seed, generation);
                      self.start_radio();
-@@ -4638,6 +4657,33 @@ impl Worker {
+@@ -4813,6 +4832,33 @@ impl Worker {
          });
      }
  
@@ -208,7 +199,7 @@ index 7410ac7..bd72c17 100644
          if let Some((uri, generation)) = self.prerelease_waiting.take() {
              self.emit(Event::Prerelease {
 diff --git a/src/lib.rs b/src/lib.rs
-index 23ae8c7..87582ba 100644
+index ad2aa84..64f87a6 100644
 --- a/src/lib.rs
 +++ b/src/lib.rs
 @@ -16,15 +16,18 @@ pub mod demo;
@@ -231,7 +222,7 @@ index 23ae8c7..87582ba 100644
  pub mod lyrics;
  #[cfg(target_os = "macos")]
 diff --git a/src/model.rs b/src/model.rs
-index 37c11b4..03c93e0 100644
+index 55c9a6f..8b74aa5 100644
 --- a/src/model.rs
 +++ b/src/model.rs
 @@ -127,6 +127,8 @@ pub enum Page {
@@ -317,7 +308,7 @@ index 2504a94..6d1a83b 100644
                      });
                  if app.dialog.is_none() && !app.show_devices {
 diff --git a/src/ui/player_bar.rs b/src/ui/player_bar.rs
-index 6873ef9..7809c47 100644
+index 3f9c447..dbbf9f8 100644
 --- a/src/ui/player_bar.rs
 +++ b/src/ui/player_bar.rs
 @@ -125,12 +125,25 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
@@ -349,10 +340,10 @@ index 6873ef9..7809c47 100644
      // would wash it out.
      let strength = if dark { 1.0 } else { LIGHT_STRENGTH };
 diff --git a/src/ui/sidebar.rs b/src/ui/sidebar.rs
-index 04bf637..b0491d4 100644
+index 3ae244f..2c884a0 100644
 --- a/src/ui/sidebar.rs
 +++ b/src/ui/sidebar.rs
-@@ -636,6 +636,10 @@ fn paint_grid_art_mask(app: &App, ui: &egui::Ui, rect: Rect) {
+@@ -634,6 +634,10 @@ fn paint_grid_art_mask(app: &App, ui: &egui::Ui, rect: Rect) {
  }
  
  fn has_expanded_art(app: &App) -> bool {
@@ -363,7 +354,7 @@ index 04bf637..b0491d4 100644
      app.settings.art_expanded
          && app
              .now_playing()
-@@ -650,6 +654,10 @@ fn expanded_art_side(ui: &egui::Ui) -> f32 {
+@@ -648,6 +652,10 @@ fn expanded_art_side(ui: &egui::Ui) -> f32 {
  }
  
  fn paint_expanded_art(app: &mut App, ui: &mut egui::Ui, rect: Rect) {
@@ -374,7 +365,7 @@ index 04bf637..b0491d4 100644
      let Some(now) = app.now_playing() else {
          return;
      };
-@@ -712,6 +720,55 @@ fn paint_expanded_art(app: &mut App, ui: &mut egui::Ui, rect: Rect) {
+@@ -710,6 +718,55 @@ fn paint_expanded_art(app: &mut App, ui: &mut egui::Ui, rect: Rect) {
      }
  }
  
@@ -430,7 +421,7 @@ index 04bf637..b0491d4 100644
  /// Project the playlist shelf without changing its saved order or pins.
  /// The Spotify order keeps the folder tree; ownership filtering then hides
  /// playlists the account does not own and folders left empty, with counts
-@@ -1060,6 +1117,33 @@ fn contents(app: &mut App, ui: &mut egui::Ui, grid_art: Option<Rect>) {
+@@ -1058,6 +1115,33 @@ fn contents(app: &mut App, ui: &mut egui::Ui, grid_art: Option<Rect>) {
      {
          app.actions.push(Action::FocusSearch);
      }
@@ -465,7 +456,7 @@ index 04bf637..b0491d4 100644
      ui.painter().hline(
          ui.max_rect().x_range().shrink(4.0),
 diff --git a/src/ui/widgets.rs b/src/ui/widgets.rs
-index b68d27c..2cffcd2 100644
+index 7e5ea1d..7d71eab 100644
 --- a/src/ui/widgets.rs
 +++ b/src/ui/widgets.rs
 @@ -531,7 +531,7 @@ pub fn menu_submenu<R>(
@@ -477,7 +468,7 @@ index b68d27c..2cffcd2 100644
      ui: &mut Ui,
      palette: &Palette,
      icon: Option<Icon>,
-@@ -1026,6 +1026,13 @@ fn item_menu_at(
+@@ -1251,6 +1251,13 @@ fn item_menu_at(
              app.actions.push(Action::ToggleSaved(uri.clone()));
          }
          add_to_playlist_menu(ui, app, std::slice::from_ref(item));
@@ -491,7 +482,7 @@ index b68d27c..2cffcd2 100644
      } else if menu_item(
          ui,
          &palette,
-@@ -1358,6 +1365,26 @@ pub(crate) fn row_playable(item: &PlayableItem) -> bool {
+@@ -1583,6 +1590,26 @@ pub(crate) fn row_playable(item: &PlayableItem) -> bool {
              if track.is_local || track.is_playable == Some(false))
  }
  
@@ -518,7 +509,7 @@ index b68d27c..2cffcd2 100644
  /// Describes one row of a track table.
  pub struct TrackRow<'a> {
      pub index: usize,
-@@ -1535,7 +1562,14 @@ fn track_row_contents(
+@@ -1760,7 +1787,14 @@ fn track_row_contents(
      let width = ui.available_width();
      let (rect, response) = ui.allocate_exact_size(vec2(width, row_height), Sense::click_and_drag());
      let rect = rect.translate(vec2(0.0, row.shift));
@@ -534,7 +525,7 @@ index b68d27c..2cffcd2 100644
      response.widget_info(|| {
          egui::WidgetInfo::selected(
              egui::WidgetType::Button,
-@@ -1603,13 +1637,27 @@ fn track_row_contents(
+@@ -1828,13 +1862,27 @@ fn track_row_contents(
      // A song started from one of its copies in this list marks that copy
      // alone: the others are other places in the list.
      let played_copy = app.row_is_played_copy(row.context, row.index, row.item.uri());
@@ -569,7 +560,7 @@ index b68d27c..2cffcd2 100644
      let hovered = ui.is_enabled() && (ui.rect_contains_pointer(rect) || response.has_focus());
      if row.picked {
          // Keep the existing translucent selection, using a neutral palette
-@@ -2101,11 +2149,7 @@ fn track_row_contents(
+@@ -2326,11 +2374,7 @@ fn track_row_contents(
      let mut pick = None;
      let accessible_click = response.clicked() && response.interact_pointer_pos().is_none();
      if ui.is_enabled() && (response.double_clicked() || accessible_click) && !unavailable {
@@ -582,7 +573,7 @@ index b68d27c..2cffcd2 100644
      } else if ui.is_enabled() && response.clicked() {
          // The cell that holds the play control: the number column when
          // there is one, the cover when there is not.
-@@ -2126,11 +2170,7 @@ fn track_row_contents(
+@@ -2351,11 +2395,7 @@ fn track_row_contents(
              if is_current {
                  app.actions.push(Action::TogglePlay);
              } else {
