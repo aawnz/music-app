@@ -497,7 +497,7 @@ pub fn read_cover(path: &Path) -> Option<Cover> {
             Some(Cover {
                 size,
                 rgba: image.into_raw(),
-                palette: crate::images::art_palette(&bytes),
+                palette: crate::images::art_palette(&bytes).unwrap_or_default(),
             })
         })
 }
