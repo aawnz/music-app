@@ -552,9 +552,7 @@ fn table(app: &mut App, ui: &mut egui::Ui, rows: Vec<LocalTrack>) {
             .and_then(|folder| folder.to_str())
             .map(str::to_string);
         let mut chosen = None;
-        egui::Popup::context_menu(&response)
-            .frame(widgets::menu_frame(&palette))
-            .show(|ui| {
+        fastframe_ui::Menu::new().show_context(&response, |ui| {
                 if widgets::menu_item(ui, &palette, Some(Icon::Play), "Play") {
                     chosen = Some(LocalAction::Play {
                         rows: rows.clone(),
@@ -572,19 +570,16 @@ fn table(app: &mut App, ui: &mut egui::Ui, rows: Vec<LocalTrack>) {
                     |ui| {
                         ui.set_min_width(200.0);
                         if playlists.is_empty() {
-                            widgets::menu_item_enabled(
-                                ui,
-                                &palette,
-                                None,
-                                "No playlists you can edit",
-                                false,
+                            ui.label(
+                                egui::RichText::new("No playlists you can edit")
+                                    .color(palette.secondary),
                             );
                         }
                         egui::ScrollArea::vertical()
                             .max_height(320.0)
                             .show(ui, |ui| {
                                 for (id, name) in &playlists {
-                                    if widgets::menu_item(ui, &palette, Some(Icon::ListMusic), name)
+                                    if widgets::picker_item(ui, &palette, Some(Icon::ListMusic), name)
                                     {
                                         chosen = Some(LocalAction::AddToPlaylist {
                                             playlist_id: id.clone(),
