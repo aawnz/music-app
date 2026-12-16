@@ -172,12 +172,27 @@ jobs:
           path: dist
       - name: Release
         working-directory: dist
+        env:
+          UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
         run: |
+          # A name that never changes, so one link always downloads the newest:
+          # https://github.com/<repo>/releases/latest/download/spotifast-setup.exe
+          cp -- *-msvc-setup.exe spotifast-setup.exe
           sha256sum -- * > checksums.txt
           cat checksums.txt
+          # The app installs only an update whose checksums.txt carries this
+          # repository's Ed25519 signature (update-public-key.hex).
+          if [ -z "$UPDATE_SIGNING_KEY" ]; then
+            echo "::error::The UPDATE_SIGNING_KEY secret is missing. Add it in Settings > Secrets and variables > Actions."
+            exit 1
+          fi
+          python3 -c "import os,sys; sys.stdout.buffer.write(bytes.fromhex('302e020100300506032b657004220420' + os.environ['UPDATE_SIGNING_KEY'].strip()))" > "$RUNNER_TEMP/key.der"
+          openssl pkeyutl -sign -inkey "$RUNNER_TEMP/key.der" -keyform DER -rawin -in checksums.txt -out checksums.txt.sig
+          rm -f "$RUNNER_TEMP/key.der"
+          [ "$(wc -c < checksums.txt.sig)" -eq 64 ]
           notes="Spotifast $UPSTREAM (from [crmne/spotifast](https://github.com/crmne/spotifast/releases/tag/$UPSTREAM)) with a Local Files page added.
 
-          **New install:** download the \`-setup.exe\` below and run it. Already installed? Spotifast updates itself.
+          **New install:** download \`spotifast-setup.exe\` below and run it. Already installed? Spotifast updates itself.
 
           Unofficial build. Spotify playback needs Premium."
           gh release delete "v$VERSION" --repo "$GITHUB_REPOSITORY" --yes --cleanup-tag 2> /dev/null || true

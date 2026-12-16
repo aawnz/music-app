@@ -24,8 +24,8 @@ author, so please don't send him reports about it.
 
 ## Install (Windows)
 
-1. Open [Releases](../../releases/latest) and download the file ending in
-   **`-setup.exe`**.
+1. Download **[spotifast-setup.exe](https://github.com/aawnz/music-app/releases/latest/download/spotifast-setup.exe)**
+   (always the newest version).
 2. Run it. If Windows says it protected your PC, click **More info**, then
    **Run anyway** (the build isn't code-signed).
 3. Open Spotifast and sign in with your Spotify account. Spotify playback
